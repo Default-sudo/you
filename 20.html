@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Phill Code Chat - Homa Bay WhatsApp</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family:Arial,sans-serif; }
+body { background:#e5ddd5; }
+header { background:#075e54; color:white; padding:15px; display:flex; justify-content:space-between; align-items:center; }
+header h1 { font-size:22px; }
+.main { display:flex; max-width:900px; margin:0 auto; height:calc(100vh - 60px); background:white; }
+.contacts { width:35%; border-right:1px solid #ddd; overflow-y:auto; }
+.contact { padding:15px; display:flex; gap:10px; align-items:center; cursor:pointer; border-bottom:1px solid #f0f0f0; }
+.contact.active { background:#e6f7f5; }
+.avatar { width:45px; height:45px; border-radius:50%; color:white; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:18px; flex-shrink:0; }
+.contact-info { flex:1; text-align:left; overflow:hidden; }
+.contact-info b { display:block; }
+.contact-info span { font-size:13px; color:#666; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+.chat { flex:1; display:flex; flex-direction:column; background:#ece5dd; }
+.chat-header { background:#ededed; padding:12px 15px; display:flex; gap:10px; align-items:center; text-align:left; }
+.messages { flex:1; padding:15px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+.msg { max-width:75%; padding:10px 12px; border-radius:12px; font-size:15px; text-align:left; }
+.me { background:#dcf8c6; align-self:flex-end; }
+.them { background:white; align-self:flex-start; }
+.time { font-size:11px; color:#666; text-align:right; display:block; margin-top:4px; }
+.input-area { display:flex; gap:8px; padding:10px; background:#f0f0f0; }
+.input-area input { flex:1; padding:12px; border:none; border-radius:25px; font-size:15px; }
+.input-area button { background:#25d366; color:white; border:none; width:50px; height:50px; border-radius:50%; font-size:20px; cursor:pointer; }
+@media(max-width:600px){ .contacts{ width:100%; } .chat{ display:none; } .chat.open{ display:flex; position:fixed; inset:0; } .contacts.hide{ display:none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>💬 Phill Code Chat</h1>
+  <span>🟢 Online • Homa Bay</span>
+</header>
+
+<div class="main">
+  <div class="contacts" id="contactsList"></div>
+
+  <div class="chat" id="chatBox">
+    <div class="chat-header">
+      <button onclick="backToContacts()" style="background:none; border:none; font-size:20px; cursor:pointer;">⬅️</button>
+      <div class="avatar" id="chatAvatar" style="background:#25d366;">A</div>
+      <div><b id="chatName">Choose a chat</b><br><span style="font-size:12px; color:green;" id="chatStatus">Tap a contact</span></div>
+      <span style="margin-left:auto; font-size:20px;">📞 🎥</span>
+    </div>
+    <div class="messages" id="messages"></div>
+    <div class="input-area">
+      <input type="text" id="msgInput" placeholder="Type a message... Misawa!" onkeypress="if(event.key==='Enter') sendMsg()">
+      <button onclick="sendMsg()">➤</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let contacts = [
+  { name:"Achieng ❤️", color:"#e91e63", last:"Misawa Phill! 😊", online:"Online • typing...", messages:[{text:"Misawa Phill! 😊", me:false},{text:"How are you?", me:false},{text:"Misawa Achieng! I'm good, you?", me:true}] },
+  { name:"Otis - Best Friend", color:"#2196f3", last:"Liverpool will win! 🔴", online:"Online", messages:[{text:"Bro Liverpool will win! 🔴", me:false},{text:"Yes! YNWA! Salah is king 👑", me:true}] },
+  { name:"Mama - Homa Bay", color:"#ff9800", last:"Come home and eat fish 🐟", online:"Online", messages:[{text:"Phill, come home and eat fish 🐟", me:false},{text:"Okay Mama, I'm coming! 😋", me:true}] },
+  { name:"Luo Nation Group 🌍", color:"#4caf50", last:"An Luo! Watwa! ❤️", online:"45 members online", messages:[{text:"An Luo! Watwa! ❤️", me:false},{text:"Misawa everyone!", me:true},{text:"Erokamano for this group!", me:false}] },
+  { name:"Liverpool Fans Kenya 🔴", color:"#dc2626", last:"YNWA! Salah scores!", online:"120 members online", messages:[{text:"YNWA! Salah scores again! 🔴", me:false},{text:"Liverpool forever!", me:true}] },
+  { name:"Phill Code - Doctor Group 🩺", color:"#9c27b0", last:"Doctor Flow! 🩺", online:"12 members online", messages:[{text:"Future Doctor Phill! 🩺", me:false}] },
+];
+let current = 0;
+let replies = [
+  "Haha! 😂 True!",
+  "Misawa! Erokamano! ❤️",
+  "YNWA! 🔴 Liverpool forever!",
+  "Wow! Really? Tell me more! 👀",
+  "Okay, I will tell Mama 😂",
+  "You are funny, Phill! 😂😂",
+  "Ber sana! Let's meet in Homa Bay!",
+  "❤️❤️❤️"
+];
+function showContacts() {
+  let list = document.getElementById("contactsList");
+  list.innerHTML = <div style="padding:12px;"><input type="text" placeholder="🔍 Search chat..." style="width:100%; padding:10px; border-radius:20px; border:1px solid #ddd;" onkeyup="searchChat(this.value)"></div>;
+  contacts.forEach((c,i) => {
+    list.innerHTML += `
+    <div class="contact ${i===current?'active':''}" onclick="openChat(${i})">
+      <div class="avatar" style="background:${c.color}">${c.name[0]}</div>
+      <div class="contact-info"><b>${c.name}</b><span>${c.last}</span></div>
+      <span style="font-size:11px; color:green;">●</span>
+    </div>`;
+  });
+}
+function openChat(i) {
+  current = i;
+  showContacts();
+  document.getElementById("chatName").innerHTML = contacts[i].name;
+  document.getElementById("chatAvatar").innerHTML = contacts[i].name[0];
+  document.getElementById("chatAvatar").style.background = contacts[i].color;
+  document.getElementById("chatStatus").innerHTML = contacts[i].online;
+  document.getElementById("chatBox").classList.add("open");
+  document.getElementById("contactsList").classList.add("hide");
+  showMessages();
+}
+function showMessages() {
+  let box = document.getElementById("messages");
+  box.innerHTML = "";
+  contacts[current].messages.forEach(m => {
+    box.innerHTML += <div class="msg ${m.me?'me':'them'}">${m.text}<span class="time">${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})} ✓✓</span></div>;
+  });
+  box.scrollTop = box.scrollHeight;
+}
+function sendMsg() {
+  let input = document.getElementById("msgInput");
+  let text = input.value.trim();
+  if (!text) return;
+  contacts[current].messages.push({text:text, me:true});
+  contacts[current].last = "You: " + text;
+  input.value = "";
+  showMessages(); showContacts();
+  setTimeout(() => {
+    let reply = replies[Math.floor(Math.random()*replies.length)];
+    contacts[current].messages.push({text:reply, me:false});
+    contacts[current].last = reply;
+    showMessages(); showContacts();
+  }, 1000);
+}
+function backToContacts() {
+  document.getElementById("chatBox").classList.remove("open");
+  document.getElementById("contactsList").classList.remove("hide");
+}
+function searchChat(q) {
+  if (!q) { showContacts(); return; }
+  let list = document.getElementById("contactsList");
+  list.innerHTML = "";
+  contacts.filter(c => c.name.toLowerCase().includes(q.toLowerCase())).forEach((c,i) => {
+    list.innerHTML += <div class="contact" onclick="openChat(${contacts.indexOf(c)})"><div class="avatar" style="background:${c.color}">${c.name[0]}</div><div class="contact-info"><b>${c.name}</b><span>${c.last}</span></div></div>;
+  });
+}
+showContacts();
+openChat(0);
+</script>
+
+</body>
+</html>
